@@ -822,13 +822,15 @@ function accessState(){if(!(LEAD&&LEAD.email))return 'none';const st=LEAD.h&&ACC
   const start=Date.parse(ACCESS.start)||0; return (LEAD.at||Date.now())<start?'ok':'pending';}
 async function loadAccess(){try{const r=await fetch('access.json?v='+Date.now(),{cache:'no-store'});if(r.ok)ACCESS=await r.json();}catch(e){}
   if(LEAD&&LEAD.email&&!LEAD.h){LEAD.h=await sha16(LEAD.email);try{localStorage.setItem('tbx-lead',JSON.stringify(LEAD))}catch(e){}}}
-function decisionLink(kind,h){return APPROVE_URL+'?title='+encodeURIComponent('tbx-access '+kind+' '+h);}
+// 30 Dec 2026: decisions go through a.html: one tap on a device that holds the approval key (see a.html#setup). No GitHub sign-in at decision time.
+const DECIDE_URL="https://tbx-apis.github.io/a.html";
+function decisionLink(kind,h,mode,label){return DECIDE_URL+'#'+(mode==='w'?'w.':'')+kind+'.'+h+(label?'~'+encodeURIComponent(label):'');}
 function waNotify(text){if(!CMB_KEY||CMB_KEY.indexOf('CMB_KEY')>=0)return;
   try{fetch('https://api.callmebot.com/whatsapp.php?phone='+encodeURIComponent(WA_PHONE)+'&text='+encodeURIComponent(text)+'&apikey='+encodeURIComponent(CMB_KEY),{mode:'no-cors'}).catch(()=>{});}catch(e){}}
 function waRegistration(l){const needs=Date.now()>=(Date.parse(ACCESS.start)||0);
   waNotify('🆕 *TBX APIHub registration*\n👤 '+l.name+'\n🏢 '+l.company+'\n✉️ '+l.email+' ('+(l.emailType||'')+')\n📱 '+l.cc+' '+l.phone+'\n🏷️ '+(l.role||'Segment not given')+' · '+(l.country||'')+'\n🔗 '+(l.source||'Direct')+'\n🕒 '+new Date(l.at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST\n\n'
-   +(needs?'⏳ *Waiting for your approval* (tap a link, then Submit)\n✅ Approve: '+decisionLink('approve',l.h)+'\n\n⛔ Block: '+decisionLink('block',l.h)
-          :'✅ Access granted automatically (first 5 days)\n⛔ Block: '+decisionLink('block',l.h)));}
+   +(needs?'⏳ *Waiting for your approval* (one tap)\n✅ Approve: '+decisionLink('approve',l.h,'w')+'\n\n⛔ Block: '+decisionLink('block',l.h,'w')
+          :'✅ Access granted automatically (first 5 days)\n⛔ Block: '+decisionLink('block',l.h,'w')));}
 function lockCopy(state){const u=$('#unlock>div');if(!u)return;
   if(state==='pending')u.innerHTML='<b>⏳ Your access request is under review</b><p>Thanks for registering. Our team approves new users quickly, usually within a few hours. Explore TBX solutions meanwhile.</p><button class="btn ghost" type="button" onclick="location.reload()">Check again</button>';
   else if(state==='blocked')u.innerHTML='<b>Access unavailable</b><p>Your access to the API catalogue is not active. Please contact our team if you think this is a mistake.</p><button class="btn cy" type="button" data-demo="">Contact us</button>';
@@ -961,7 +963,7 @@ try{const t=localStorage.getItem('tbx-theme');if(t)document.documentElement.data
 const LEAD_URL="https://formsubmit.co/ajax/"+CONTACT;
 const CC=[["+91","India"],["+971","UAE"],["+966","Saudi Arabia"],["+974","Qatar"],["+965","Kuwait"],["+968","Oman"],["+973","Bahrain"],["+65","Singapore"],["+60","Malaysia"],["+62","Indonesia"],["+66","Thailand"],["+63","Philippines"],["+84","Vietnam"],["+880","Bangladesh"],["+94","Sri Lanka"],["+977","Nepal"],["+44","UK"],["+1","USA / Canada"],["+61","Australia"],["+27","South Africa"],["+234","Nigeria"],["+254","Kenya"],["+49","Germany"],["+33","France"],["+81","Japan"]];
 function sendLead(l){return fetch(LEAD_URL,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},
-  body:JSON.stringify(Object.assign({_subject:(Date.now()>=(Date.parse(ACCESS.start)||0)?'APPROVAL NEEDED: ':'New registration: ')+l.name+' ('+l.company+')',_template:'table',_captcha:'false'},l.h?{'✅ APPROVE (tap, then Submit)':decisionLink('approve',l.h),'⛔ BLOCK (tap, then Submit)':decisionLink('block',l.h),'Access':Date.now()>=(Date.parse(ACCESS.start)||0)?'Waiting for your approval':'Granted automatically (first 5 days). Block anytime with the link.'}:{},{
+  body:JSON.stringify(Object.assign({_subject:(Date.now()>=(Date.parse(ACCESS.start)||0)?'APPROVAL NEEDED: ':'New registration: ')+l.name+' ('+l.company+')',_template:'table',_captcha:'false'},l.h?{'✅ APPROVE (one tap)':decisionLink('approve',l.h,'',l.name+' ('+l.company+')'),'⛔ BLOCK (one tap)':decisionLink('block',l.h,'',l.name+' ('+l.company+')'),'Access':Date.now()>=(Date.parse(ACCESS.start)||0)?'Waiting for your approval':'Granted automatically (first 5 days). Block anytime with the link.'}:{},{
     Name:l.name,Company:l.company,Email:l.email,'Email type':l.emailType||'',Mobile:l.cc+' '+l.phone,Country:l.country||'',Segment:l.role||'-',Source:l.source||'',Page:location.href,'Registered at':new Date(l.at||Date.now()).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST'}))})
   .then(r=>{if(!r.ok)throw 0;l.sent=true;try{localStorage.setItem('tbx-lead',JSON.stringify(l))}catch(e){}}).catch(()=>{});}
 function gate(){
