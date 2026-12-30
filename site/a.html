@@ -44,7 +44,10 @@ a{color:var(--cy)}
   function getKey(){try{return localStorage.getItem(KS)||''}catch(e){return ''}}
   function setKey(k){try{localStorage.setItem(KS,k);return true}catch(e){return false}}
   function gh(path,opt,key){opt=opt||{};opt.headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+(key||getKey())};if(opt.body)opt.headers['Content-Type']='application/json';return fetch(API+path,opt);}
-  var raw=decodeURIComponent((location.hash||'').replace(/^#/,''));
+  var raw=''; try{raw=decodeURIComponent((location.hash||'').replace(/^#/,''))}catch(e){raw=(location.hash||'').replace(/^#/,'')}
+  // links from the WhatsApp alert buttons arrive as a.html?d=<decision> or a.html?b=<decision>
+  try{var qs=new URLSearchParams(location.search), qd=qs.get('d')||qs.get('b');
+    if(qd){ if(/%[0-9A-Fa-f]{2}/.test(qd)){try{qd=decodeURIComponent(qd)}catch(e){}} raw=qd; }}catch(e){}
   // ---- a key handed over by QR: a.html#k.<key>  (stored, then removed from the address bar)
   if(/^k\./.test(raw)){var k=raw.slice(2).trim();try{history.replaceState(null,'',location.pathname)}catch(e){}
     view.innerHTML='<h1>Setting up this phone&hellip;</h1>';
