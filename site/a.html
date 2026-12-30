@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#060F3D">
+<title>TBX access decision</title>
+<link rel="icon" href="favicon.png">
+<style>
+:root{--navy:#060F3D;--cy:#00A8CC;--ok:#0B7A47;--bad:#B42318;--ink:#14204A;--mut:#55607E;--bg:#F3F6FB;--line:#DCE3F0}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{width:100%;max-width:420px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px 22px;text-align:center;box-shadow:0 10px 30px rgba(6,15,61,.10)}
+.brand{font-weight:800;letter-spacing:.5px;color:var(--navy);font-size:14px;margin-bottom:14px}
+h1{font-size:21px;line-height:1.3;margin:0 0 6px;color:var(--navy)}
+p{margin:6px 0;color:var(--mut);font-size:14.5px}
+.who{font-weight:700;color:var(--ink);font-size:16px;overflow-wrap:anywhere}
+.btns{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+button{font:700 17px/1 inherit;border:0;border-radius:14px;padding:17px;cursor:pointer;color:#fff}
+button:disabled{opacity:.55;cursor:default}
+.ap{background:var(--ok)}.bl{background:var(--bad)}.gh{background:#fff;color:var(--mut);border:1px solid var(--line);font-weight:600;font-size:14px;padding:12px}
+.big{font-size:52px;line-height:1;margin:4px 0 10px}
+.okc{color:var(--ok)}.badc{color:var(--bad)}
+.note{font-size:12.5px;margin-top:16px}
+a{color:var(--cy)}
+</style>
+</head>
+<body>
+<main class="card" id="card" aria-live="polite">
+  <div class="brand">TBX API CATALOGUE &middot; ACCESS</div>
+  <div id="view"><h1>Loading&hellip;</h1></div>
+</main>
+<script src="qr.js"></script>
+<script>
+/* One-tap access decisions for the TBX API catalogue.
+   The approver's device holds a GitHub key (set up once, kept only in this browser). A tap opens a 'tbx-access approve|block <code>' issue as the repo owner;
+   the site workflow applies it within about a minute. A device without the key can decide nothing. */
+(function(){
+  var REPO="tbx-apis/tbx-apis.github.io", API="https://api.github.com/repos/"+REPO, NEW="https://github.com/"+REPO+"/issues/new", KS="tbx-approver-key";
+  var view=document.getElementById('view');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function getKey(){try{return localStorage.getItem(KS)||''}catch(e){return ''}}
+  function setKey(k){try{localStorage.setItem(KS,k);return true}catch(e){return false}}
+  function gh(path,opt,key){opt=opt||{};opt.headers={'Accept':'application/vnd.github+json','Authorization':'Bearer '+(key||getKey())};if(opt.body)opt.headers['Content-Type']='application/json';return fetch(API+path,opt);}
+  var raw=decodeURIComponent((location.hash||'').replace(/^#/,''));
+  // ---- a key handed over by QR: a.html#k.<key>  (stored, then removed from the address bar)
+  if(/^k\./.test(raw)){var k=raw.slice(2).trim();try{history.replaceState(null,'',location.pathname)}catch(e){}
+    view.innerHTML='<h1>Setting up this phone&hellip;</h1>';
+    gh('',{},k).then(function(r){if(r.ok&&setKey(k)){view.innerHTML='<div class="big okc">&#10003;</div><h1>This device is ready</h1><p>From now on, the Approve and Block links work with one tap on this device.</p>';}
+      else view.innerHTML='<h1>That key did not work</h1><p>Create a new key and scan the QR code again.</p>';}).catch(function(){view.innerHTML='<h1>No connection</h1><p>Check the internet and scan the QR code again.</p>';});
+    return;}
+  // ---- setup screen: a.html#setup
+  if(raw==='setup'||raw===''){setup();return;}
+  var label=''; var ti=raw.indexOf('~'); if(ti>=0){label=raw.slice(ti+1).slice(0,120);raw=raw.slice(0,ti);}
+  var m=/^(?:w\.)?(approve|block)\.([0-9a-f]{16})$/.exec(raw);
+  if(!m){view.innerHTML='<h1>This link is not complete</h1><p>Open the Approve or Block link from the registration message again.</p>';return;}
+  var kind=m[1], h=m[2], who=label?esc(label):'this registration';
+  function setup(msg){
+    var has=!!getKey();
+    view.innerHTML='<h1>'+(has?'This device is set up':'Set up one-tap approval')+'</h1>'+(msg?'<p class="badc">'+esc(msg)+'</p>':'')
+      +'<p>'+(has?'Approve and Block links work with one tap here. To add your phone, show the QR code and scan it with the phone camera.':'Paste the approval key once. It stays only in this browser.')+'</p>'
+      +'<div class="btns">'+(has?'<button class="ap" id="qr" type="button">Show QR code for my phone</button><button class="gh" id="rm" type="button">Remove the key from this device</button>'
+        :'<input id="key" type="password" autocomplete="off" placeholder="Paste the key here" aria-label="Approval key" style="font:16px inherit;padding:14px;border:1px solid var(--line);border-radius:12px;width:100%"><button class="ap" id="sv" type="button">Save key</button>')+'</div><div id="qrbox" style="margin-top:16px"></div>';
+    if(has){document.getElementById('qr').onclick=function(){var q=qrcode(0,'M');q.addData(location.origin+location.pathname+'#k.'+getKey());q.make();document.getElementById('qrbox').innerHTML=q.createSvgTag({cellSize:5,margin:4,scalable:true})+'<p class="note">Scan with the phone camera, then open the link. Close this page afterwards.</p>';var sv=document.querySelector('#qrbox svg');if(sv){sv.style.width='240px';sv.style.height='240px';}};
+      document.getElementById('rm').onclick=function(){try{localStorage.removeItem(KS)}catch(e){}setup();};}
+    else document.getElementById('sv').onclick=function(){var k=document.getElementById('key').value.trim();if(!k)return;view.querySelector('#sv').disabled=true;
+      gh('',{},k).then(function(r){if(r.ok&&setKey(k))setup();else setup('That key did not work. Check that it was copied in full.');}).catch(function(){setup('No connection. Try again.')});};
+  }
+  function done(k,live){
+    view.innerHTML='<div class="big '+(k==='approve'?'okc':'badc')+'">'+(k==='approve'?'&#10003;':'&#10005;')+'</div><h1>'+(k==='approve'?'Approved':'Blocked')+'</h1><p class="who">'+who+'</p>'
+      +'<p id="st">'+(live?'Live on the site now.':'Done. It goes live on the site in about a minute.')+'</p>'
+      +'<div class="btns"><button class="gh" id="other" type="button">'+(k==='approve'?'Change to Block':'Change to Approve')+'</button></div>';
+    document.getElementById('other').onclick=function(){send(k==='approve'?'block':'approve')};
+    if(!live) watch(k);
+  }
+  function noKey(){
+    view.innerHTML='<h1>This device is not set up</h1><p class="who">'+who+'</p><p>One-tap approval works only on a device that holds the approval key.</p>'
+      +'<div class="btns"><button class="ap" id="su" type="button">Set up this device</button></div><p class="note">Or use GitHub: <a href="'+NEW+'?title='+encodeURIComponent('tbx-access '+kind+' '+h)+'">open the request and press Create</a>.</p>';
+    document.getElementById('su').onclick=function(){setup()};
+  }
+  function fail(k,why){
+    view.innerHTML='<h1>Could not '+(k==='approve'?'approve':'block')+'</h1><p>'+esc(why)+'</p><div class="btns"><button class="'+(k==='approve'?'ap':'bl')+'" id="go" type="button">Try again</button></div>'
+      +'<p class="note">Or use GitHub: <a href="'+NEW+'?title='+encodeURIComponent('tbx-access '+k+' '+h)+'">open the request and press Create</a>.</p>';
+    document.getElementById('go').onclick=function(){send(k)};
+  }
+  function send(k){
+    if(!getKey()){noKey();return;}
+    view.innerHTML='<h1>'+(k==='approve'?'Approving':'Blocking')+'&hellip;</h1><p class="who">'+who+'</p>';
+    gh('/issues',{method:'POST',body:JSON.stringify({title:'tbx-access '+k+' '+h,body:'Decision from the one-tap page'+(label?' for '+label:'')+'.'})})
+      .then(function(r){if(r.status===201){done(k,false);}else if(r.status===401||r.status===403){try{localStorage.removeItem(KS)}catch(e){}setup('The approval key has expired or was removed. Create a new key and paste it here.');}else fail(k,'GitHub answered '+r.status+'.');})
+      .catch(function(){fail(k,'No connection. Check the internet and try again.')});
+  }
+  function status(cb){fetch('access.json?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(a){cb((a.status||{})[h]||'')}).catch(function(){cb('')})}
+  function watch(k){var want=k==='approve'?'approved':'blocked',n=0;var t=setInterval(function(){n++;status(function(s){var el=document.getElementById('st');if(!el){clearInterval(t);return;}
+      if(s===want){el.textContent='Live on the site now.';clearInterval(t);}else if(n>=30){el.textContent='Sent, but not live yet after 5 minutes. Tap the button below and choose again.';clearInterval(t);}});},10000);}
+  // start: if already decided this way, just say so; otherwise act on the tap
+  status(function(s){
+    if(s==='approved'&&kind==='approve'){done('approve',true);return;}
+    if(s==='blocked'&&kind==='block'){done('block',true);return;}
+    send(kind);
+  });
+})();
+</script>
+</body>
+</html>
