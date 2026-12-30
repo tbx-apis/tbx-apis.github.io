@@ -20,6 +20,7 @@ p{margin:6px 0;color:var(--mut);font-size:14.5px}
 button{font:700 17px/1 inherit;border:0;border-radius:14px;padding:17px;cursor:pointer;color:#fff}
 button:disabled{opacity:.55;cursor:default}
 .ap{background:var(--ok)}.bl{background:var(--bad)}.gh{background:#fff;color:var(--mut);border:1px solid var(--line);font-weight:600;font-size:14px;padding:12px}
+.lnk{display:block;font:700 16px/1 inherit;border-radius:14px;padding:16px;text-decoration:none;color:#fff}.lnk.wa{background:#128C4B}.lnk.ml{background:var(--navy)}
 .big{font-size:52px;line-height:1;margin:4px 0 10px}
 .okc{color:var(--ok)}.badc{color:var(--bad)}
 .note{font-size:12.5px;margin-top:16px}
@@ -55,7 +56,17 @@ a{color:var(--cy)}
   var label=''; var ti=raw.indexOf('~'); if(ti>=0){label=raw.slice(ti+1).slice(0,120);raw=raw.slice(0,ti);}
   var m=/^(?:w\.)?(approve|block)\.([0-9a-f]{16})$/.exec(raw);
   if(!m){view.innerHTML='<h1>This link is not complete</h1><p>Open the Approve or Block link from the registration message again.</p>';return;}
+  // label after ~ is "Name (Company)|email|mobile"; the contact parts feed the tell-them buttons
+  var parts=label.split('|'); label=parts[0].trim();
+  var em=(parts[1]||'').trim(); if(!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(em)) em='';
+  var ph=(parts[2]||'').replace(/\D/g,''); if(ph.length<8||ph.length>15) ph='';
   var kind=m[1], h=m[2], who=label?esc(label):'this registration';
+  var first=(label.split('(')[0].trim().split(/\s+/)[0]||'').replace(/[^A-Za-z\u00C0-\u024F'\-]/g,'');
+  var MSG='Hi'+(first?' '+first:'')+', your access to the TBX API catalogue is approved. Open https://tbx-apis.github.io to explore 500+ verification and risk APIs. If you need a demo or pricing, just reply here.\n\nPurushottam Kadam, TBX';
+  function tell(){ if(!em&&!ph) return '';
+    return '<p class="note" style="margin:18px 0 8px;font-weight:700;color:var(--ink)">Tell '+(first?esc(first):'them')+' it is approved</p><div class="btns" style="margin-top:0">'
+      +(ph?'<a class="lnk wa" target="_blank" rel="noopener" href="https://wa.me/'+ph+'?text='+encodeURIComponent(MSG)+'">WhatsApp '+(first?esc(first):'them')+'</a>':'')
+      +(em?'<a class="lnk ml" href="mailto:'+encodeURIComponent(em).replace(/%40/g,'@')+'?subject='+encodeURIComponent('Your TBX API catalogue access is approved')+'&body='+encodeURIComponent(MSG)+'">Email '+(first?esc(first):'them')+'</a>':'')+'</div>';}
   function setup(msg){
     var has=!!getKey();
     view.innerHTML='<h1>'+(has?'This device is set up':'Set up one-tap approval')+'</h1>'+(msg?'<p class="badc">'+esc(msg)+'</p>':'')
@@ -70,6 +81,7 @@ a{color:var(--cy)}
   function done(k,live){
     view.innerHTML='<div class="big '+(k==='approve'?'okc':'badc')+'">'+(k==='approve'?'&#10003;':'&#10005;')+'</div><h1>'+(k==='approve'?'Approved':'Blocked')+'</h1><p class="who">'+who+'</p>'
       +'<p id="st">'+(live?'Live on the site now.':'Done. It goes live on the site in about a minute.')+'</p>'
+      +(k==='approve'?tell():'')
       +'<div class="btns"><button class="gh" id="other" type="button">'+(k==='approve'?'Change to Block':'Change to Approve')+'</button></div>';
     document.getElementById('other').onclick=function(){send(k==='approve'?'block':'approve')};
     if(!live) watch(k);
